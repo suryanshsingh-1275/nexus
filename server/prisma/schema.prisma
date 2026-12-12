@@ -1,0 +1,183 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id             String   @id @default(uuid()) @db.Uuid
+  email          String   @unique
+  name           String?
+  password       String
+  role           String   @default("member")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  memberships    OrganizationMember[]
+  ownedWorkflows Workflow[] @relation("WorkflowCreator")
+  executions     Execution[] @relation("ExecutionCreator")
+}
+
+model Organization {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  slug        String   @unique
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  members  OrganizationMember[]
+  workflows Workflow[]
+}
+
+model OrganizationMember {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  userId         String   @db.Uuid
+  role           String   @default("member")
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+}
+
+model Workflow {
+  id          String   @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  createdById String   @db.Uuid
+  name        String
+  description String?
+  definition  Json
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy    User     @relation("WorkflowCreator", fields: [createdById], references: [id])
+  versions     WorkflowVersion[]
+  executions   Execution[]
+  schedules    Schedule[]
+}
+
+model WorkflowVersion {
+  id          String   @id @default(uuid()) @db.Uuid
+  workflowId  String   @db.Uuid
+  version     Int
+  definition  Json
+  createdAt   DateTime @default(now())
+
+  workflow Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+
+  @@unique([workflowId, version])
+}
+
+model Execution {
+  id          String   @id @default(uuid()) @db.Uuid
+  workflowId  String   @db.Uuid
+  createdById String   @db.Uuid
+  triggeredBy String?
+  status      String   @default("pending")
+  startedAt   DateTime?
+  completedAt DateTime?
+  output      Json?
+  error       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workflow      Workflow     @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  createdBy     User         @relation("ExecutionCreator", fields: [createdById], references: [id])
+  nodeExecutions NodeExecution[]
+  logs          ExecutionLog[] @relation("ExecutionLogs")
+  approvals     ApprovalRequest[] @relation("ExecutionApprovals")
+}
+
+model NodeExecution {
+  id          String   @id @default(uuid()) @db.Uuid
+  executionId String   @db.Uuid
+  nodeId      String
+  nodeType    String
+  status      String   @default("pending")
+  startedAt   DateTime?
+  completedAt DateTime?
+  input       Json?
+  output      Json?
+  error       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  execution Execution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+}
+
+model Tool {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  description String?
+  definition  Json
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  integrations Integration[]
+}
+
+model Integration {
+  id          String   @id @default(uuid()) @db.Uuid
+  toolId      String   @db.Uuid
+  name        String
+  config      Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tool        Tool      @relation(fields: [toolId], references: [id], onDelete: Cascade)
+  credentials Credential[]
+}
+
+model Credential {
+  id               String   @id @default(uuid()) @db.Uuid
+  integrationId    String   @db.Uuid
+  name             String
+  value            Json
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  integration Integration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+}
+
+model ExecutionLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  executionId String @db.Uuid
+  level     String   @default("info")
+  message   String
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  execution Execution @relation("ExecutionLogs", fields: [executionId], references: [id], onDelete: Cascade)
+}
+
+model Schedule {
+  id          String   @id @default(uuid()) @db.Uuid
+  workflowId  String   @db.Uuid
+  cron        String
+  isActive    Boolean  @default(true)
+  nextRunAt   DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workflow Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+}
+
+model ApprovalRequest {
+  id          String   @id @default(uuid()) @db.Uuid
+  executionId String   @db.Uuid
+  nodeId      String
+  status      String   @default("pending")
+  requestedBy String?
+  decidedBy   String?
+  decidedAt   DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  execution Execution @relation("ExecutionApprovals", fields: [executionId], references: [id], onDelete: Cascade)
+}
