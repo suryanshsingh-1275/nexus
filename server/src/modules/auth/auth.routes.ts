@@ -5,6 +5,8 @@ import { z } from 'zod'
 
 import { protect } from './auth.middleware'
 
+import { refresh, logout } from './auth.token.controller'
+
 export const authRouter = Router()
 
 authRouter.post(
@@ -31,3 +33,5 @@ authRouter.post(
 )
 
 authRouter.get('/me', protect, me)
+authRouter.post('/refresh', refresh)
+authRouter.post('/logout', protect, logout)

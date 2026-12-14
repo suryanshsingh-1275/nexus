@@ -5,6 +5,7 @@ import {
   signAccessToken,
   signRefreshToken,
   comparePassword,
+  storeRefreshToken,
 } from '../../services/auth.service'
 import {
   findUserByEmail,
@@ -47,6 +48,12 @@ export const register = async (
     const accessToken = signAccessToken(payload)
     const refreshToken = signRefreshToken(payload)
 
+    await storeRefreshToken(
+      user.id,
+      refreshToken,
+      new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+    )
+
     res.status(201).json({
       user,
       accessToken,
@@ -80,6 +87,12 @@ export const login = async (
     const payload = { userId: user.id, email: user.email }
     const accessToken = signAccessToken(payload)
     const refreshToken = signRefreshToken(payload)
+
+    await storeRefreshToken(
+      user.id,
+      refreshToken,
+      new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+    )
 
     res.json({
       user: {

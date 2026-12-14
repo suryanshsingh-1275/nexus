@@ -2,6 +2,8 @@ import bcrypt from 'bcryptjs'
 import jwt, { JwtPayload } from 'jsonwebtoken'
 import authConfig from '../config/auth'
 
+import { db } from '../lib/db'
+
 export const hashPassword = async (password: string): Promise<string> => {
   return bcrypt.hash(password, authConfig.BCRYPT_SALT_ROUNDS)
 }
@@ -50,4 +52,14 @@ export const verifyRefreshToken = (token: string): TokenPayload | null => {
   } catch {
     return null
   }
+}
+
+export const storeRefreshToken = async (
+  userId: string,
+  token: string,
+  expiresAt: Date
+) => {
+  return db.refreshToken.create({
+    data: { token, userId, expiresAt },
+  })
 }
