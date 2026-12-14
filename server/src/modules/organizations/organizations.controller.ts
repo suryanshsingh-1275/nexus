@@ -7,6 +7,7 @@ import {
   getOrganizationById,
   updateOrganization,
   deleteOrganization,
+  addOrganizationMember,
 } from './organizations.repository'
 
 const createSchema = z.object({
@@ -133,6 +134,38 @@ export const deleteOrg = async (
     }
 
     res.json({ message: 'Organization deleted' })
+  } catch (err) {
+    next(err)
+  }
+}
+
+export const addMember = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const userId = req.user?.userId
+    const { id } = req.params
+
+    if (!userId) {
+      res.status(401).json({ error: 'Not authenticated' })
+      return
+    }
+
+    const { userId: memberUserId, role } = z
+      .object({
+        userId: z.string().min(1),
+        role: z.enum(['ADMIN', 'MEMBER']).default('MEMBER'),
+      })
+      .parse(req.body)
+
+    const member = await addOrganizationMember(id, {
+      userId: memberUserId,
+      role,
+    })
+
+    res.status(201).json({ member })
   } catch (err) {
     next(err)
   }

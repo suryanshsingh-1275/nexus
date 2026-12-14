@@ -8,6 +8,7 @@ import {
   getOrganization,
   updateOrg,
   deleteOrg,
+  addMember,
 } from './organizations.controller'
 
 export const organizationsRouter = Router()
@@ -35,5 +36,15 @@ organizationsRouter.patch(
     })
   ),
   updateOrg
+)
+organizationsRouter.post(
+  '/:id/members',
+  validate(
+    z.object({
+      userId: z.string().min(1),
+      role: z.enum(['ADMIN', 'MEMBER']).default('MEMBER'),
+    })
+  ),
+  addMember
 )
 organizationsRouter.delete('/:id', deleteOrg)
