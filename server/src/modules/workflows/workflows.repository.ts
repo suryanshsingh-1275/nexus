@@ -7,23 +7,90 @@ export const createWorkflow = async (data: {
   description?: string
   definition?: unknown
 }) => {
-  return db.workflow.create({
+  return db.$transaction(async (tx) => {
+    const workflow = await tx.workflow.create({
+      data: {
+        name: data.name,
+        description: data.description ?? null,
+        definition: data.definition ?? {},
+        organizationId: data.organizationId,
+        createdById: data.createdById,
+      },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        definition: true,
+        isActive: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    })
+
+    const latestVersion = await tx.workflowVersion.findFirst({
+      where: { workflowId: workflow.id },
+      orderBy: { version: 'desc' },
+      select: { version: true },
+    })
+
+    const nextVersion = (latestVersion?.version ?? 0) + 1
+
+    await tx.workflowVersion.create({
+      data: {
+        workflowId: workflow.id,
+        version: nextVersion,
+        definition: data.definition ?? {},
+      },
+    })
+
+    return workflow
+  })
+}
+
+export const createWorkflowVersion = async (
+  workflowId: string,
+  organizationId: string,
+  definition: unknown
+) => {
+  const workflow = await db.workflow.findFirst({
+    where: { id: workflowId, organizationId },
+  })
+
+  if (!workflow) return null
+
+  const latestVersion = await db.workflowVersion.findFirst({
+    where: { workflowId },
+    orderBy: { version: 'desc' },
+    select: { version: true },
+  })
+
+  const nextVersion = (latestVersion?.version ?? 0) + 1
+
+  return db.workflowVersion.create({
     data: {
-      name: data.name,
-      description: data.description ?? null,
-      definition: data.definition ?? {},
-      organizationId: data.organizationId,
-      createdById: data.createdById,
+      workflowId,
+      version: nextVersion,
+      definition,
     },
     select: {
       id: true,
-      name: true,
-      description: true,
+      version: true,
       definition: true,
-      isActive: true,
       createdAt: true,
-      updatedAt: true,
     },
+  })
+}
+
+export const listWorkflowVersions = async (workflowId: string) => {
+  return db.workflowVersion.findMany({
+    where: { workflowId },
+    select: {
+      id: true,
+      version: true,
+      definition: true,
+      createdAt: true,
+    },
+    orderBy: { version: 'desc' },
   })
 }
 
@@ -81,3 +148,4 @@ export const deleteWorkflow = async (id: string, organizationId: string) => {
     where: { id, organizationId },
   })
 }
+

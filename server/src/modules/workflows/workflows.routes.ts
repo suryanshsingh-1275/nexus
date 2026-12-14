@@ -8,6 +8,8 @@ import {
   getWorkflowHandler,
   updateWorkflowHandler,
   deleteWorkflowHandler,
+  publishWorkflowVersionHandler,
+  listWorkflowVersionsHandler,
 } from './workflows.controller'
 
 export const workflowsRouter = Router()
@@ -41,3 +43,13 @@ workflowsRouter.patch(
   updateWorkflowHandler
 )
 workflowsRouter.delete('/:id', deleteWorkflowHandler)
+workflowsRouter.post(
+  '/:id/versions',
+  validate(
+    z.object({
+      definition: z.any(),
+    })
+  ),
+  publishWorkflowVersionHandler
+)
+workflowsRouter.get('/:id/versions', listWorkflowVersionsHandler)

@@ -7,6 +7,8 @@ import {
   getWorkflowById,
   updateWorkflow,
   deleteWorkflow,
+  createWorkflowVersion,
+  listWorkflowVersions,
 } from './workflows.repository'
 
 const createSchema = z.object({
@@ -117,6 +119,53 @@ export const deleteWorkflowHandler = async (
 
     await deleteWorkflow(id, organizationId)
     res.json({ message: 'Workflow deleted' })
+  } catch (err) {
+    next(err)
+  }
+}
+
+export const publishWorkflowVersionHandler = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { id } = req.params
+    const organizationId = req.query.organizationId as string
+    if (!organizationId) {
+      res.status(400).json({ error: 'organizationId is required' })
+      return
+    }
+
+    const { definition } = z.object({ definition: z.any() }).parse(req.body)
+
+    const workflow = await getWorkflowById(id, organizationId)
+    if (!workflow) {
+      res.status(404).json({ error: 'Workflow not found' })
+      return
+    }
+
+    const version = await createWorkflowVersion(id, organizationId, definition)
+    if (!version) {
+      res.status(404).json({ error: 'Workflow not found' })
+      return
+    }
+
+    res.status(201).json({ version })
+  } catch (err) {
+    next(err)
+  }
+}
+
+export const listWorkflowVersionsHandler = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { id } = req.params
+    const versions = await listWorkflowVersions(id)
+    res.json({ versions })
   } catch (err) {
     next(err)
   }
