@@ -5,6 +5,7 @@ import cookieParser from 'cookie-parser'
 import { errorHandler } from './middleware/errorHandler'
 import { healthRouter } from './routes/health'
 import { authRouter } from './modules/auth/auth.routes'
+import { usersRouter } from './modules/users/users.routes'
 
 export function createServer(): Application {
   const app = express()
@@ -16,6 +17,7 @@ export function createServer(): Application {
 
   app.get('/api/health', healthRouter)
   app.use('/api/auth', authRouter)
+  app.use('/api/users', usersRouter)
 
   app.use(errorHandler)
 
