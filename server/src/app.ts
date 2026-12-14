@@ -8,6 +8,7 @@ import { authRouter } from './modules/auth/auth.routes'
 import { usersRouter } from './modules/users/users.routes'
 import { organizationsRouter } from './modules/organizations/organizations.routes'
 import { workflowsRouter } from './modules/workflows/workflows.routes'
+import { executionsRouter } from './modules/executions/executions.routes'
 
 export function createServer(): Application {
   const app = express()
@@ -22,6 +23,7 @@ export function createServer(): Application {
   app.use('/api/users', usersRouter)
   app.use('/api/organizations', organizationsRouter)
   app.use('/api/workflows', workflowsRouter)
+  app.use('/api/executions', executionsRouter)
 
   app.use(errorHandler)
 
