@@ -3,6 +3,8 @@ import { register, login, me } from './auth.controller'
 import { validate } from '../../middleware/validate'
 import { z } from 'zod'
 
+import { protect } from './auth.middleware'
+
 export const authRouter = Router()
 
 authRouter.post(
@@ -28,4 +30,4 @@ authRouter.post(
   login
 )
 
-authRouter.get('/me', me)
+authRouter.get('/me', protect, me)
