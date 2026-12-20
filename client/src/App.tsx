@@ -14,6 +14,7 @@ const RegisterPage = lazy(() => import('@/pages/auth/RegisterPage'))
 const WorkflowListPage = lazy(() => import('@/pages/workflows/WorkflowListPage'))
 const WorkflowCreatePage = lazy(() => import('@/pages/workflows/WorkflowCreatePage'))
 const WorkflowDetailPage = lazy(() => import('@/pages/workflows/WorkflowDetailPage'))
+const ExecutionDetailPage = lazy(() => import('@/pages/executions/ExecutionDetailPage'))
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated } = useAuthStore()
@@ -104,6 +105,14 @@ function App() {
               element={
                 <ProtectedRoute>
                   <WorkflowDetailPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/executions/:id"
+              element={
+                <ProtectedRoute>
+                  <ExecutionDetailPage />
                 </ProtectedRoute>
               }
             />

@@ -139,7 +139,11 @@ export const WorkflowDetailPage = () => {
           ) : (
             <div className="space-y-3">
               {executions.map((ex) => (
-                <div key={ex.id} className="p-3 border border-slate-200 rounded bg-slate-50">
+                <Link
+                  key={ex.id}
+                  to={`/executions/${ex.id}`}
+                  className="block p-3 border border-slate-200 rounded bg-slate-50 hover:border-violet-300"
+                >
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-medium">{ex.id.slice(0, 8)}...</span>
                     <span
@@ -157,7 +161,7 @@ export const WorkflowDetailPage = () => {
                   <p className="text-xs text-slate-500 mt-1">
                     {new Date(ex.createdAt).toLocaleString()}
                   </p>
-                </div>
+                </Link>
               ))}
             </div>
           )}
