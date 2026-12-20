@@ -49,7 +49,9 @@ const handler: NodeHandler = async (input, context) => {
   const operator = input.config.operator as string
   const compareValue = input.config.compareValue as string
 
-  const variableValue = context.getVariable(variableValue !== undefined ? variableName : input.inputs.value)
+  const variableValue = variableName
+    ? context.getVariable(variableName)
+    : input.inputs.value
 
   const result = evaluate(variableValue, operator, compareValue)
 
