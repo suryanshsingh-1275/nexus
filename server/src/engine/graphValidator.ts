@@ -1,18 +1,10 @@
-export interface GraphEdge {
-  id: string
-  source: string
-  target: string
-}
+import {
+  GraphDefinition,
+  GraphNode,
+  GraphEdge,
+} from './graphTypes'
 
-export interface GraphNode {
-  id: string
-  type: string
-}
-
-export interface GraphDefinition {
-  nodes: GraphNode[]
-  edges: GraphEdge[]
-}
+export type { GraphDefinition, GraphNode, GraphEdge }
 
 export interface ValidationError {
   field: string
@@ -26,12 +18,37 @@ export interface GraphValidationResult {
 
 export function validateGraph(
   definition: GraphDefinition,
-  availableNodeTypes: string[]
+  availableNodeTypes: string[] = []
 ): GraphValidationResult {
   const errors: ValidationError[] = []
-  const nodeIds = new Set(definition.nodes.map((n) => n.id))
+  const nodeIds = new Set<string>()
+  const edgeIds = new Set<string>()
   const edgeTargets = new Set(definition.edges.map((e) => e.target))
   const edgeSources = new Set(definition.edges.map((e) => e.source))
+
+  // Validate unique node IDs
+  for (const node of definition.nodes) {
+    if (nodeIds.has(node.id)) {
+      errors.push({
+        field: `nodes[${node.id}]`,
+        message: `Duplicate node ID '${node.id}'`,
+      })
+      continue
+    }
+    nodeIds.add(node.id)
+  }
+
+  // Validate unique edge IDs
+  for (const edge of definition.edges) {
+    if (edgeIds.has(edge.id)) {
+      errors.push({
+        field: `edges[${edge.id}]`,
+        message: `Duplicate edge ID '${edge.id}'`,
+      })
+      continue
+    }
+    edgeIds.add(edge.id)
+  }
 
   // Validate nodes reference known types
   for (const node of definition.nodes) {
