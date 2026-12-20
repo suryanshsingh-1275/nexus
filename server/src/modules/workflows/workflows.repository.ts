@@ -129,17 +129,39 @@ export const updateWorkflow = async (
   organizationId: string,
   data: { name?: string; description?: string; definition?: unknown; isActive?: boolean }
 ) => {
-  return db.workflow.update({
-    where: { id, organizationId },
-    data,
-    select: {
-      id: true,
-      name: true,
-      description: true,
-      definition: true,
-      isActive: true,
-      updatedAt: true,
-    },
+  return db.$transaction(async (tx) => {
+    const workflow = await tx.workflow.update({
+      where: { id, organizationId },
+      data,
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        definition: true,
+        isActive: true,
+        updatedAt: true,
+      },
+    })
+
+    if (data.definition !== undefined) {
+      const latestVersion = await tx.workflowVersion.findFirst({
+        where: { workflowId: id },
+        orderBy: { version: 'desc' },
+        select: { version: true },
+      })
+
+      const nextVersion = (latestVersion?.version ?? 0) + 1
+
+      await tx.workflowVersion.create({
+        data: {
+          workflowId: id,
+          version: nextVersion,
+          definition: data.definition,
+        },
+      })
+    }
+
+    return workflow
   })
 }
 
