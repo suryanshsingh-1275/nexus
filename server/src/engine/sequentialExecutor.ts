@@ -1,9 +1,10 @@
-import { GraphDefinition, GraphEdge, GraphNode } from './graphValidator'
+import { GraphDefinition, GraphEdge, GraphNode, getNodeConfig } from './graphTypes'
 import { nodeRegistry } from './registry'
 import { ExecutionContext } from './executionContext'
 import {
   createNodeExecution,
   updateNodeExecution,
+  updateExecutionStatus,
 } from './executionRepository'
 import { NodeHandlerContext, NodeExecutionInput } from './nodeTypes'
 
@@ -16,6 +17,7 @@ export interface SequentialExecutorResult {
   executionId: string
   status: 'completed' | 'failed'
   nodeOutputs: Record<string, Record<string, unknown>>
+  skippedNodes: string[]
   error?: string
 }
 
@@ -63,58 +65,116 @@ function topologicalSort(
 export class SequentialExecutor {
   async execute(options: SequentialExecutorOptions): Promise<SequentialExecutorResult> {
     const { definition, context } = options
-    const sortedNodes = topologicalSort(definition.nodes, definition.edges)
 
+    await updateExecutionStatus(context.executionId, {
+      status: 'running',
+      startedAt: new Date(),
+    })
+    context.setStatus('running')
+
+    const sortedNodes = topologicalSort(definition.nodes, definition.edges)
     const nodeOutputs: Record<string, Record<string, unknown>> = {}
+    const skippedNodes: string[] = []
+
     const incomingEdges = new Map<string, GraphEdge[]>()
+    const outgoingEdges = new Map<string, GraphEdge[]>()
+    const activeEdges = new Map<string, boolean>()
+
     for (const edge of definition.edges) {
-      const list = incomingEdges.get(edge.target) ?? []
-      list.push(edge)
-      incomingEdges.set(edge.target, list)
+      const incoming = incomingEdges.get(edge.target) ?? []
+      incoming.push(edge)
+      incomingEdges.set(edge.target, incoming)
+
+      const outgoing = outgoingEdges.get(edge.source) ?? []
+      outgoing.push(edge)
+      outgoingEdges.set(edge.source, outgoing)
+
+      activeEdges.set(edge.id, true)
+    }
+
+    const failExecution = async (message: string) => {
+      await updateExecutionStatus(context.executionId, {
+        status: 'failed',
+        completedAt: new Date(),
+        output: context.getAllNodeOutputs(),
+        error: message,
+      })
+      context.setStatus('failed')
+      return {
+        executionId: context.executionId,
+        status: 'failed' as const,
+        nodeOutputs,
+        skippedNodes,
+        error: message,
+      }
     }
 
     for (const node of sortedNodes) {
-      const nodeType = nodeRegistry.get(node.type)
-      if (!nodeType) {
-        await updateNodeExecutionPlaceholder(context, node.id, 'failed', undefined, `Unknown node type: ${node.type}`)
-        return {
+      context.setCurrentNode(node.id)
+
+      const incoming = (incomingEdges.get(node.id) ?? []).filter(
+        (edge) => activeEdges.get(edge.id) ?? true
+      )
+
+      if (incoming.length === 0 && node.type !== 'manualTrigger') {
+        skippedNodes.push(node.id)
+        await createNodeExecution({
           executionId: context.executionId,
-          status: 'failed',
-          nodeOutputs,
-          error: `Unknown node type: ${node.type}`,
-        }
+          nodeId: node.id,
+          nodeType: node.type,
+          status: 'skipped',
+          input: {},
+          startedAt: new Date(),
+        })
+        continue
       }
 
-      // Gather inputs from predecessor node outputs
-      const inputs: Record<string, unknown> = {}
-      const preds = incomingEdges.get(node.id) ?? []
-      for (const edge of preds) {
+      const nodeType = nodeRegistry.get(node.type)
+      if (!nodeType) {
+        const message = `Unknown node type: ${node.type}`
+        const nodeExec = await createNodeExecution({
+          executionId: context.executionId,
+          nodeId: node.id,
+          nodeType: node.type,
+          status: 'failed',
+          input: { config: getNodeConfig(node) },
+          startedAt: new Date(),
+        })
+        await updateNodeExecution(nodeExec.id, {
+          status: 'failed',
+          completedAt: new Date(),
+          error: message,
+        })
+        return failExecution(message)
+      }
+
+      const inputs: Record<string, unknown> = { ...context.getAllVariables() }
+      for (const edge of incoming) {
         const predOutput = context.getNodeOutput(edge.source)
         if (predOutput) {
           Object.assign(inputs, predOutput)
         }
       }
 
-      // Include context variables as inputs
-      Object.assign(inputs, context.getAllVariables())
-
+      const config = getNodeConfig(node)
       const nodeInput: NodeExecutionInput = {
         nodeId: node.id,
         nodeType: node.type,
-        config: {},
+        config,
         inputs,
         context: context.getAllVariables(),
       }
 
       const handlerContext: NodeHandlerContext = context.getHandlerContext(node.id)
+      const startedAt = new Date()
 
-      // Persist pending node execution
       const nodeExec = await createNodeExecution({
         executionId: context.executionId,
         nodeId: node.id,
         nodeType: node.type,
         status: 'running',
         input: nodeInput,
+        startedAt,
       })
 
       try {
@@ -127,6 +187,14 @@ export class SequentialExecutor {
           completedAt: new Date(),
           output: output.outputs,
         })
+
+        if (node.type === 'conditional' && typeof output.outputs.branch === 'string') {
+          for (const edge of outgoingEdges.get(node.id) ?? []) {
+            if (edge.sourceHandle && edge.sourceHandle !== output.outputs.branch) {
+              activeEdges.set(edge.id, false)
+            }
+          }
+        }
       } catch (err) {
         const errorMessage = err instanceof Error ? err.message : 'Unknown error'
         await updateNodeExecution(nodeExec.id, {
@@ -134,32 +202,26 @@ export class SequentialExecutor {
           completedAt: new Date(),
           error: errorMessage,
         })
-        return {
-          executionId: context.executionId,
-          status: 'failed',
-          nodeOutputs,
-          error: `Node ${node.id} (${node.type}) failed: ${errorMessage}`,
-        }
+        return failExecution(
+          `Node ${node.id} (${node.type}) failed: ${errorMessage}`
+        )
       }
     }
+
+    await updateExecutionStatus(context.executionId, {
+      status: 'completed',
+      completedAt: new Date(),
+      output: nodeOutputs,
+    })
+    context.setStatus('completed')
 
     return {
       executionId: context.executionId,
       status: 'completed',
       nodeOutputs,
+      skippedNodes,
     }
   }
-}
-
-async function updateNodeExecutionPlaceholder(
-  context: ExecutionContext,
-  nodeId: string,
-  status: string,
-  output: Record<string, unknown> | undefined,
-  error?: string
-) {
-  // Best-effort placeholder; node execution records are created per-node above
-  return undefined
 }
 
 export const sequentialExecutor = new SequentialExecutor()

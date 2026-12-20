@@ -86,7 +86,9 @@ export const createNodeExecution = async (data: {
   nodeType: string
   status?: string
   input?: unknown
+  startedAt?: Date
 }) => {
+  const startedAt = data.startedAt ?? new Date()
   return db.nodeExecution.create({
     data: {
       executionId: data.executionId,
@@ -94,6 +96,7 @@ export const createNodeExecution = async (data: {
       nodeType: data.nodeType,
       status: data.status ?? 'pending',
       input: data.input ?? null,
+      startedAt,
     },
     select: {
       id: true,
@@ -101,6 +104,7 @@ export const createNodeExecution = async (data: {
       nodeId: true,
       nodeType: true,
       status: true,
+      startedAt: true,
       createdAt: true,
     },
   })
@@ -147,5 +151,28 @@ export const listNodeExecutions = async (executionId: string) => {
       createdAt: true,
     },
     orderBy: { createdAt: 'asc' },
+  })
+}
+
+export const getNodeExecution = async (
+  executionId: string,
+  nodeId: string
+) => {
+  return db.nodeExecution.findFirst({
+    where: { executionId, nodeId },
+    select: {
+      id: true,
+      executionId: true,
+      nodeId: true,
+      nodeType: true,
+      status: true,
+      startedAt: true,
+      completedAt: true,
+      input: true,
+      output: true,
+      error: true,
+      createdAt: true,
+      updatedAt: true,
+    },
   })
 }
