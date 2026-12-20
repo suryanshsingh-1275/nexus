@@ -1,5 +1,7 @@
 import { NodeExecutionOutput } from './nodeTypes'
 
+export type ExecutionState = 'running' | 'completed' | 'failed'
+
 export interface ExecutionContextOptions {
   executionId: string
   workflowId: string
@@ -12,6 +14,8 @@ export class ExecutionContext {
   readonly workflowId: string
   private variables: Record<string, unknown>
   private nodeOutputs: Map<string, Record<string, unknown>>
+  private state: ExecutionState = 'running'
+  private currentNodeId: string | null = null
   readonly triggerPayload?: unknown
 
   constructor(options: ExecutionContextOptions) {
@@ -32,6 +36,26 @@ export class ExecutionContext {
 
   getAllVariables(): Record<string, unknown> {
     return { ...this.variables }
+  }
+
+  getLiveVariables(): Record<string, unknown> {
+    return this.variables
+  }
+
+  setStatus(status: ExecutionState): void {
+    this.state = status
+  }
+
+  getStatus(): ExecutionState {
+    return this.state
+  }
+
+  setCurrentNode(nodeId: string | null): void {
+    this.currentNodeId = nodeId
+  }
+
+  getCurrentNode(): string | null {
+    return this.currentNodeId
   }
 
   setNodeOutput(nodeId: string, outputs: Record<string, unknown>): void {
@@ -61,7 +85,7 @@ export class ExecutionContext {
       executionId: this.executionId,
       workflowId: this.workflowId,
       nodeId,
-      variables: this.getAllVariables(),
+      variables: this.getLiveVariables(),
       triggerPayload: this.triggerPayload,
     }
   }
