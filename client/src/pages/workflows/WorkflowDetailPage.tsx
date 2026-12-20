@@ -30,6 +30,7 @@ export const WorkflowDetailPage = () => {
   const [executions, setExecutions] = useState<ExecutionItem[]>([])
   const [loading, setLoading] = useState(true)
   const [running, setRunning] = useState(false)
+  const [payload, setPayload] = useState('')
   const [error, setError] = useState('')
 
   const organizationId = localStorage.getItem('selectedOrganizationId') || ''
@@ -59,7 +60,16 @@ export const WorkflowDetailPage = () => {
     setRunning(true)
     setError('')
     try {
-      const res = await executionsAPI.run(id)
+      let triggerPayload: unknown = undefined
+      if (payload.trim()) {
+        try {
+          triggerPayload = JSON.parse(payload)
+        } catch {
+          setError('Trigger payload must be valid JSON')
+          return
+        }
+      }
+      const res = await executionsAPI.run(id, triggerPayload)
       setError('')
       navigate(`/executions/${res.data.executionId}`)
     } catch (err: any) {
@@ -115,6 +125,19 @@ export const WorkflowDetailPage = () => {
           </button>
           <Link to="/workflows" className="text-slate-600 hover:underline">Back to all</Link>
         </div>
+      </div>
+
+      <div className="mb-6">
+        <label className="block text-sm font-medium text-slate-700 mb-1">
+          Trigger payload (optional JSON)
+        </label>
+        <textarea
+          value={payload}
+          onChange={(e) => setPayload(e.target.value)}
+          rows={3}
+          placeholder='{"event": "manual"}'
+          className="w-full border border-slate-300 rounded px-3 py-2 font-mono text-sm focus:ring-2 focus:ring-violet-500 focus:border-transparent outline-none"
+        />
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
