@@ -5,6 +5,7 @@ import { protect } from '../auth/auth.middleware'
 import {
   runWorkflow,
   getExecution,
+  getNodeExecutionDetail,
   listExecutionHistory,
 } from './executions.controller'
 
@@ -24,4 +25,5 @@ executionsRouter.post(
 )
 
 executionsRouter.get('/:id', getExecution)
+executionsRouter.get('/:id/nodes/:nodeId', getNodeExecutionDetail)
 executionsRouter.get('/', listExecutionHistory)
